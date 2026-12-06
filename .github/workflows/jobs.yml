@@ -1,0 +1,46 @@
+name: jobs
+
+# Started by the Cloudflare Worker hermes-dispatch at 09:40, 11:00 and 12:25 MSK
+# (GitHub's own schedule fired late or never). Run by hand: Actions -> jobs -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "crypto_marketing_opps, sheet_drops or english_tg_channel_finder"
+        required: true
+
+concurrency:
+  group: jobs
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run
+        env:
+          JOB: ${{ inputs.job }}
+          TWITTERAPI_IO_KEY: ${{ secrets.TWITTERAPI_IO_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_HOME_CHANNEL: ${{ secrets.TELEGRAM_HOME_CHANNEL }}
+        run: |
+          case "$JOB" in *[!a-z_]*|"") echo "bad job name"; exit 2 ;; esac
+          python run_job.py "$JOB"
+
+      - name: Save seen list
+        if: always()
+        run: |
+          git config user.name hermes-bot
+          git config user.email hermes-bot@users.noreply.github.com
+          git add state
+          git diff --cached --quiet || { git commit -q -m "seen: ${{ inputs.job }}" && git push -q; }

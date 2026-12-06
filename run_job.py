@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""Runs one X-search job and sends its report to Telegram, as the Hermes gateway did on the old server.
+
+    python run_job.py crypto_marketing_opps
+
+The scripts expect ~/.hermes/.env and their seen lists in ~/.hermes/scripts/, so the job runs with
+HOME pointed at a scratch folder holding exactly that. Seen lists live in state/ and are committed
+back by the workflow, so a post is reported once. Needs env TWITTERAPI_IO_KEY, TELEGRAM_BOT_TOKEN,
+TELEGRAM_HOME_CHANNEL (the chat the gateway delivered to).
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SEEN = {
+    "crypto_marketing_opps": "crypto_marketing_opps_seen_v2.json",
+    "english_tg_channel_finder": "english_tg_channel_finder_seen_v2.json",
+    "sheet_drops": "sheet_drops_seen.json",
+}
+LIMIT = 4000  # Telegram allows 4096 characters per message
+
+
+def chunks(text: str, limit: int = LIMIT) -> list[str]:
+    """Split on blank lines, then lines, so no message cuts an item in half when it can be avoided."""
+    out, cur = [], ""
+    for block in text.split("\n\n"):
+        piece = block if not cur else "\n\n" + block
+        if len(cur) + len(piece) <= limit:
+            cur += piece
+            continue
+        if cur:
+            out.append(cur)
+        while len(block) > limit:
+            cut = block.rfind("\n", 0, limit)
+            cut = cut if cut > 0 else limit
+            out.append(block[:cut])
+            block = block[cut:].lstrip("\n")
+        cur = block
+    if cur.strip():
+        out.append(cur)
+    return out
+
+
+def send(text: str) -> None:
+    token, chat = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_HOME_CHANNEL"]
+    for part in chunks(text):
+        data = urllib.parse.urlencode({"chat_id": chat, "text": part, "disable_web_page_preview": "true"}).encode()
+        with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data, timeout=30) as r:
+            if not json.load(r).get("ok"):
+                raise RuntimeError("Telegram refused the message")
+
+
+def main() -> int:
+    job = sys.argv[1] if len(sys.argv) > 1 else ""
+    if job not in SEEN:
+        print(f"unknown job {job!r}; known: {', '.join(SEEN)}")
+        return 2
+    home = Path(tempfile.mkdtemp())
+    scripts = home / ".hermes" / "scripts"
+    scripts.mkdir(parents=True)
+    (home / ".hermes" / ".env").write_text(f"TWITTERAPI_IO_KEY={os.environ['TWITTERAPI_IO_KEY']}\n", encoding="utf-8")
+    seen = ROOT / "state" / SEEN[job]
+    if seen.exists():
+        shutil.copy(seen, scripts / SEEN[job])
+    env = {**os.environ, "HOME": str(home), "PYTHONIOENCODING": "utf-8"}
+    env.pop("TELEGRAM_BOT_TOKEN", None)
+    run = subprocess.run([sys.executable, str(ROOT / "scripts" / f"{job}.py")], env=env,
+                         capture_output=True, text=True, timeout=900)
+    sys.stderr.write(run.stderr)
+    if (scripts / SEEN[job]).exists():
+        shutil.copy(scripts / SEEN[job], seen)
+    shutil.rmtree(home, ignore_errors=True)
+    report = run.stdout.strip()
+    print(report)
+    if run.returncode != 0 and not report:
+        report = f"⚠️ {job}: упал с кодом {run.returncode}\n{run.stderr[-1500:]}"
+    if report:
+        send(report)
+    return run.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
