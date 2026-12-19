@@ -52,8 +52,11 @@ def chunks(text: str, limit: int = LIMIT) -> list[str]:
 
 def send(text: str) -> None:
     token, chat = os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_HOME_CHANNEL"]
+    # Optional forum topic of a group chat. Empty = plain chat.
+    thread = os.environ.get("TELEGRAM_THREAD_ID", "").strip()
+    topic = {"message_thread_id": thread} if thread else {}
     for part in chunks(text):
-        data = urllib.parse.urlencode({"chat_id": chat, "text": part, "disable_web_page_preview": "true"}).encode()
+        data = urllib.parse.urlencode({"chat_id": chat, **topic, "text": part, "disable_web_page_preview": "true"}).encode()
         with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data, timeout=30) as r:
             if not json.load(r).get("ok"):
                 raise RuntimeError("Telegram refused the message")
