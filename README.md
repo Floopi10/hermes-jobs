@@ -20,7 +20,7 @@ A post or channel is reported once: IDs are kept for 45 days (90 for channels) i
 Cloudflare Worker (cron, every 5 min)
   └─ at the job's time: workflow_dispatch → .github/workflows/jobs.yml
        └─ run_job.py <job>
-            ├─ scripts/<job>.py  → twitterapi.io advanced search → score → text report
+            ├─ scripts/<job>.py  → GetXAPI advanced search (twitterapi.io closed 19.12.2026) → score → text report
             ├─ state/*.json      → skip anything already reported
             └─ Telegram Bot API  → report split into ≤4000-char messages
 ```
@@ -40,4 +40,4 @@ On GitHub, set the same three values as repository secrets and run the workflow 
 
 ## Status
 
-Running daily since December 2026. Each run costs a few twitterapi.io requests.
+Running daily since December 2026. Each run costs a few GetXAPI requests ($0.001 each).

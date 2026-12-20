@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Find popular X posts that share Google Sheets with useful data (lists, databases, leads)."""
 
+import xsearch
 import json
 import os
 import re
@@ -11,7 +12,6 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-API_URL = "https://api.twitterapi.io/twitter/tweet/advanced_search"
 HOME = Path.home()
 ENV_FILE = HOME / ".hermes" / ".env"
 SEEN_FILE = HOME / ".hermes" / "scripts" / "sheet_drops_seen.json"
@@ -116,18 +116,10 @@ def sheet_link(tweet):
 def fetch(query, api_key):
     tweets, cursor = [], ""
     for _ in range(MAX_PAGES):
-        params = {"query": f"{query} -filter:retweets", "queryType": "Latest"}
-        if cursor:
-            params["cursor"] = cursor
-        request = urllib.request.Request(
-            f"{API_URL}?{urllib.parse.urlencode(params)}",
-            headers={"X-API-Key": api_key, "Accept": "application/json"},
-        )
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8", errors="replace"))
-        tweets.extend(payload.get("tweets") or [])
+        payload = xsearch.search(f"{query} -filter:retweets", api_key, cursor)
+        tweets.extend(payload["tweets"])
         cursor = payload.get("next_cursor") or ""
-        if not payload.get("has_next_page") or not cursor:
+        if not payload["has_next_page"] or not cursor:
             break
     return tweets
 

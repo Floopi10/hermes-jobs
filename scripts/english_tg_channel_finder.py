@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Find English Web3 Telegram groups and channels shared on X, verified via their public t.me page."""
 
+import xsearch
 import html
 import json
 import math
@@ -14,7 +15,6 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
-API_URL = "https://api.twitterapi.io/twitter/tweet/advanced_search"
 HOME = Path.home()
 ENV_FILE = HOME / ".hermes" / ".env"
 SEEN_FILE = HOME / ".hermes" / "scripts" / "english_tg_channel_finder_seen_v2.json"
@@ -98,20 +98,7 @@ def save_seen(data):
 
 
 def fetch(query, api_key):
-    params = {"query": f"{query} -filter:retweets", "queryType": "Latest"}
-    request = urllib.request.Request(
-        f"{API_URL}?{urllib.parse.urlencode(params)}",
-        headers={"X-API-Key": api_key, "Accept": "application/json"},
-    )
-    for attempt in range(2):
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                payload = json.loads(response.read().decode("utf-8", errors="replace"))
-            return payload.get("tweets") or []
-        except Exception:
-            if attempt:
-                raise
-            time.sleep(3)
+    return xsearch.search(f"{query} -filter:retweets", api_key)["tweets"]
 
 
 def tg_slugs(tweet):

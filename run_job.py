@@ -70,7 +70,9 @@ def main() -> int:
     home = Path(tempfile.mkdtemp())
     scripts = home / ".hermes" / "scripts"
     scripts.mkdir(parents=True)
-    (home / ".hermes" / ".env").write_text(f"TWITTERAPI_IO_KEY={os.environ['TWITTERAPI_IO_KEY']}\n", encoding="utf-8")
+    # the X key (GetXAPI since twitterapi.io closed) goes to the scripts under the name they read
+    key = os.environ.get("GETXAPI_API_KEY", "").strip() or os.environ["TWITTERAPI_IO_KEY"]
+    (home / ".hermes" / ".env").write_text(f"TWITTERAPI_IO_KEY={key}\n", encoding="utf-8")
     seen = ROOT / "state" / SEEN[job]
     if seen.exists():
         shutil.copy(seen, scripts / SEEN[job])
