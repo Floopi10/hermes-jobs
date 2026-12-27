@@ -241,6 +241,18 @@ def main():
     if not ranked:
         print("No new direct hiring posts for BD / KOL / growth roles.")
 
+    # the same items as JSON for the Floopi Hub offers bot (run_job.py sends them on)
+    items_file = os.environ.get("HUB_ITEMS_FILE", "").strip()
+    if items_file:
+        try:
+            Path(items_file).write_text(json.dumps([
+                {"id": f"x:{item['tweet_id']}", "kind": "job", "role": item["role"], "geo": item["geo"],
+                 "author": item["handle"], "followers": item["followers"], "text": item["text"],
+                 "url": f"https://x.com/{item['handle']}/status/{item['tweet_id']}"}
+                for item in ranked], ensure_ascii=False), encoding="utf-8")
+        except OSError as exc:
+            print(f"WARN: could not write hub items: {exc}", file=sys.stderr)
+
     stamp = now.isoformat()
     for item in ranked:
         seen[item["tweet_id"]] = stamp

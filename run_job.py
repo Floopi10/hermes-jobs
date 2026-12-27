@@ -62,6 +62,25 @@ def send(text: str) -> None:
                 raise RuntimeError("Telegram refused the message")
 
 
+def push_to_hub(path: Path) -> None:
+    """Jobs found by a script go to the Floopi Hub offers bot too (HUB_INGEST_URL + HUB_INGEST_TOKEN).
+    Never fails the run: the Telegram digest is the main output."""
+    url = os.environ.get("HUB_INGEST_URL", "").strip()
+    token = os.environ.get("HUB_INGEST_TOKEN", "").strip()
+    if not (url and token and path.exists()):
+        return
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))
+        if not items:
+            return
+        req = urllib.request.Request(url, data=json.dumps({"items": items}).encode(), method="POST",
+                                     headers={"content-type": "application/json", "authorization": f"Bearer {token}"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            print(f"hub: {r.status} {r.read(200).decode(errors='replace')}", file=sys.stderr)
+    except Exception as exc:  # noqa: BLE001
+        print(f"WARN: hub push failed: {type(exc).__name__}", file=sys.stderr)
+
+
 def main() -> int:
     job = sys.argv[1] if len(sys.argv) > 1 else ""
     if job not in SEEN:
@@ -76,13 +95,16 @@ def main() -> int:
     seen = ROOT / "state" / SEEN[job]
     if seen.exists():
         shutil.copy(seen, scripts / SEEN[job])
-    env = {**os.environ, "HOME": str(home), "PYTHONIOENCODING": "utf-8"}
+    hub_items = home / "hub_items.json"
+    env = {**os.environ, "HOME": str(home), "PYTHONIOENCODING": "utf-8", "HUB_ITEMS_FILE": str(hub_items)}
+    env.pop("HUB_INGEST_TOKEN", None)
     env.pop("TELEGRAM_BOT_TOKEN", None)
     run = subprocess.run([sys.executable, str(ROOT / "scripts" / f"{job}.py")], env=env,
                          capture_output=True, text=True, timeout=900)
     sys.stderr.write(run.stderr)
     if (scripts / SEEN[job]).exists():
         shutil.copy(scripts / SEEN[job], seen)
+    push_to_hub(hub_items)
     shutil.rmtree(home, ignore_errors=True)
     report = run.stdout.strip()
     print(report)
