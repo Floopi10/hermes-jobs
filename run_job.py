@@ -75,11 +75,12 @@ def push_to_hub(path: Path) -> None:
         if not items:
             return
         req = urllib.request.Request(url, data=json.dumps({"items": items}).encode(), method="POST",
-                                     headers={"content-type": "application/json", "authorization": f"Bearer {token}"})
+                                     headers={"content-type": "application/json", "authorization": f"Bearer {token}",
+                                              "user-agent": "hermes-jobs/1.0"})  # Cloudflare bans Python-urllib (1010)
         with urllib.request.urlopen(req, timeout=30) as r:
             print(f"hub: {r.status} {r.read(200).decode(errors='replace')}", file=sys.stderr)
     except Exception as exc:  # noqa: BLE001
-        print(f"WARN: hub push failed: {type(exc).__name__}", file=sys.stderr)
+        print(f"WARN: hub push failed: {type(exc).__name__} {getattr(exc, 'code', '')}", file=sys.stderr)
 
 
 def main() -> int:
