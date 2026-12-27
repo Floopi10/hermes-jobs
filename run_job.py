@@ -25,6 +25,7 @@ SEEN = {
     "crypto_marketing_opps": "crypto_marketing_opps_seen_v2.json",
     "english_tg_channel_finder": "english_tg_channel_finder_seen_v2.json",
     "sheet_drops": "sheet_drops_seen.json",
+    "kol_paid_offers": "kol_paid_offers_seen.json",
 }
 LIMIT = 4000  # Telegram allows 4096 characters per message
 

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       job:
-        description: "crypto_marketing_opps, sheet_drops or english_tg_channel_finder"
+        description: "crypto_marketing_opps, kol_paid_offers, sheet_drops or english_tg_channel_finder"
         required: true
 
 concurrency:
